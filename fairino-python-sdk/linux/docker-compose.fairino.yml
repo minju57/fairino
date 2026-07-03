@@ -1,0 +1,15 @@
+services:
+  fairino-moveit:
+    image: fairino-moveit:latest      # Dockerfile.fairino로 빌드
+    container_name: fairino_moveit
+    network_mode: host                # 호스트 GUI와 소켓 직접 통신 (포트 9999)
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - ROS_DOMAIN_ID=42              # SLAM(ID=0)과 DDS 격리
+    volumes:
+      - ${HOME}/git/FAIRINO/fairino-python-sdk/linux:/home/kimminju/fairino
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    tty: true
+    stdin_open: true
+    command: /ros2_ws/start_fairino.sh

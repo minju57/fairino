@@ -1,0 +1,62 @@
+FROM slam-humble:latest
+# Base: osrf/ros:humble-desktop-full + Nav2 (Ubuntu 22.04 Jammy)
+# fake hardware 모드 전용: ros2_control apt 설치, moveit_py 불필요
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ── 1. 빌드 도구 ─────────────────────────────────────────────────────────────
+RUN apt-get update && apt-get install -y \
+    git curl wget build-essential \
+    python3-colcon-common-extensions \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── 2. ros2_control (apt) — mock_components/GenericSystem 포함 ───────────────
+RUN apt-get update && apt-get install -y \
+    ros-humble-ros2-control \
+    ros-humble-ros2-controllers \
+    ros-humble-controller-manager \
+    ros-humble-joint-state-broadcaster \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── 3. MoveIt2 (apt) — moveit_py 미포함, MoveGroup action만 사용 ─────────────
+RUN apt-get update && apt-get install -y \
+    ros-humble-moveit \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── 4. frcobot_ros2: fairino_msgs + description 패키지 ───────────────────────
+# 버전별 hardware 플러그인(v3_9_x)은 소스 빌드 필요 → fake 모드라 불필요 → 삭제
+ARG FRCOBOT_ROS2_URL=https://github.com/FAIR-INNOVATION/frcobot_ros2.git
+RUN mkdir -p /ros2_ws/src && cd /ros2_ws/src && \
+    git clone ${FRCOBOT_ROS2_URL} && \
+    find frcobot_ros2 -maxdepth 1 -name "fairino_hardware_v*" -type d \
+        -exec rm -rf {} + 2>/dev/null ; true
+
+# ── 5. FR3 패키지만 선택 빌드 ────────────────────────────────────────────────
+# fairino3_v6_moveit2_config 가 frcobot_ros2 안에 있는지 먼저 확인
+# fairino_hardware (base/versioned) 는 fake 모드에서 불필요 → skip
+WORKDIR /ros2_ws
+RUN bash -c "\
+    source /opt/ros/humble/setup.bash && \
+    echo '=== 발견된 패키지 ===' && \
+    find src -name 'package.xml' | xargs grep -l 'fairino3_v6' 2>/dev/null || true && \
+    rosdep update --rosdistro=humble 2>/dev/null | tail -1 && \
+    rosdep install --from-paths src --ignore-src -r -y \
+        --skip-keys 'fairino_hardware' 2>&1 | tail -5 && \
+    colcon build --symlink-install \
+        --cmake-args -DCMAKE_BUILD_TYPE=Release \
+        --packages-up-to fairino3_v6_moveit2_config \
+        --packages-ignore fairino_hardware && \
+    echo '=== Build OK ==='"
+
+# ── 7. 브릿지·시작 스크립트 복사 ────────────────────────────────────────────
+COPY moveit_bridge.py  /ros2_ws/moveit_bridge.py
+COPY start_fairino.sh  /ros2_ws/start_fairino.sh
+RUN chmod +x /ros2_ws/start_fairino.sh
+
+# ── 8. 사용자 환경 설정 ─────────────────────────────────────────────────────
+USER kimminju
+RUN echo 'source /ros2_ws/install/setup.bash' >> ~/.bashrc
+
+WORKDIR /ros2_ws
+CMD ["/bin/bash"]

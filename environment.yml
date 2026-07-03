@@ -1,0 +1,51 @@
+name: fairino
+channels:
+  - defaults
+dependencies:
+  - _libgcc_mutex=0.1
+  - _openmp_mutex=5.1
+  - bzip2=1.0.8
+  - ca-certificates=2026.5.14
+  - expat=2.8.1
+  - ld_impl_linux-64=2.44
+  - libexpat=2.8.1
+  - libffi=3.4.8
+  - libgcc=15.2.0
+  - libgcc-ng=15.2.0
+  - libnsl=2.0.0
+  - libstdcxx=15.2.0
+  - libuuid=1.41.5
+  - libxcb=1.17.0
+  - libzlib=1.3.2
+  - ncurses=6.5
+  - openssl=3.5.7
+  - pip=26.0.1
+  - pthread-stubs=0.3
+  - python=3.9.25
+  - readline=8.3
+  - setuptools=80.9.0
+  - sqlite=3.53.2
+  - tk=8.6.15
+  - tzdata=2026b
+  - wheel=0.45.1
+  - xorg-libx11=1.8.12
+  - xorg-libxau=1.0.12
+  - xorg-libxdmcp=1.1.5
+  - xorg-xorgproto=2024.1
+  - xz=5.8.2
+  - zlib=1.3.2
+  - pip:
+      - cffi==2.0.0
+      - easyhid==0.0.10
+      - easyhid-ng==0.1.0
+      - h5py==3.14.0
+      - numpy==2.0.2
+      - pycparser==2.23
+      - pyqt5==5.15.11
+      - pyqt5-qt5==5.15.19
+      - pyqt5-sip==12.17.1
+      - pyqtgraph==0.13.7
+      - pyspacemouse==1.1.5
+      - tomli==2.4.1
+prefix: /home/kimminju/miniconda3/envs/fairino
+

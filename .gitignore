@@ -1,0 +1,14 @@
+# Data files
+data/
+
+# PDF docs
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+
+# Conda
+*.conda
