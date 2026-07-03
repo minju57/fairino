@@ -12,3 +12,6 @@ __pycache__/
 
 # Conda
 *.conda
+
+# Fairino SDK (third-party, not tracked)
+fairino-python-sdk/
