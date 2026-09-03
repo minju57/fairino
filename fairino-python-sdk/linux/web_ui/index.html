@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAIRINO FR20 Control</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+<header>
+  <div class="brand">FAIRINO FR20</div>
+  <span id="ws-status" class="disconnected">WS Disconnected</span>
+  <span id="msg-bar">--</span>
+  <button id="btn-estop" class="estop">STOP</button>
+</header>
+
+<nav>
+  <button class="tab active" data-tab="tab-status">STATUS</button>
+  <button class="tab" data-tab="tab-jog">JOG</button>
+  <button class="tab" data-tab="tab-pose">POSE</button>
+  <button class="tab" data-tab="tab-seq">SEQUENCE</button>
+  <button class="tab" data-tab="tab-trace">TRACE</button>
+</nav>
+
+<!-- ============ STATUS ============ -->
+<main id="tab-status">
+  <section class="card">
+    <h3>Joint Angles (deg)</h3>
+    <table id="joint-table">
+      <tr><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>J6</th></tr>
+      <tr><td id="j0">--</td><td id="j1">--</td><td id="j2">--</td>
+          <td id="j3">--</td><td id="j4">--</td><td id="j5">--</td></tr>
+    </table>
+  </section>
+  <section class="card">
+    <h3>TCP Pose</h3>
+    <table id="tcp-table">
+      <tr><th>X (mm)</th><th>Y (mm)</th><th>Z (mm)</th><th>Rx (deg)</th><th>Ry (deg)</th><th>Rz (deg)</th></tr>
+      <tr><td id="t0">--</td><td id="t1">--</td><td id="t2">--</td>
+          <td id="t3">--</td><td id="t4">--</td><td id="t5">--</td></tr>
+    </table>
+  </section>
+  <section class="card center">
+    <span id="status-busy" class="badge idle">IDLE</span>
+    <button class="btn stop" onclick="sendStop()">STOP</button>
+  </section>
+</main>
+
+<!-- ============ JOG ============ -->
+<main id="tab-jog" class="hidden">
+  <section class="card">
+    <div class="param-row">
+      <h3 style="margin:0">Joint Jog</h3>
+      <label>Step: <input id="jog-jstep" type="number" value="2" min="0.1" max="30" step="0.5"> deg</label>
+      <label>Vel: <input id="jog-jvel" type="number" value="5" min="1" max="100" step="1"> %</label>
+      <label>OVL: <input id="jog-jovl" type="number" value="30" min="1" max="100" step="5"> %</label>
+    </div>
+    <div class="jog-grid compact" id="jog-joints"></div>
+  </section>
+  <section class="card">
+    <div class="param-row">
+      <h3 style="margin:0">Cartesian Jog</h3>
+      <label>Step: <input id="jog-cstep" type="number" value="5" min="0.1" max="50" step="0.5"> mm/deg</label>
+      <label>Vel: <input id="jog-cvel" type="number" value="5" min="1" max="100" step="1"> %</label>
+      <label>OVL: <input id="jog-covl" type="number" value="30" min="1" max="100" step="5"> %</label>
+    </div>
+    <div class="jog-grid compact" id="jog-cart"></div>
+  </section>
+  <section class="card">
+    <h3>Gripper</h3>
+    <div class="param-row">
+      <label>Vel: <input id="grip-vel" type="number" value="50" min="0" max="100" step="10" style="width:50px"> %</label>
+      <label>Force: <input id="grip-force" type="number" value="50" min="0" max="100" step="10" style="width:50px"> %</label>
+      <button class="btn primary" onclick="gripOpen()">Open</button>
+      <button class="btn danger" onclick="gripClose()">Close</button>
+      <label>Pos: <input id="grip-pos" type="number" value="50" min="0" max="100" step="5" style="width:50px"> %</label>
+      <button class="btn" onclick="gripGo()">Go</button>
+    </div>
+  </section>
+  <section class="card">
+    <h3>Command Log</h3>
+    <div class="log-panel" id="log-jog"></div>
+  </section>
+  <section class="card center">
+    <button class="btn stop" onclick="sendStop()">STOP</button>
+  </section>
+</main>
+
+<!-- ============ POSE ============ -->
+<main id="tab-pose" class="hidden">
+  <section class="card">
+    <h3>Save Current Pose</h3>
+    <div class="param-row">
+      <input id="pose-name" type="text" placeholder="pose name">
+      <button class="btn primary" onclick="savePose()">Save</button>
+    </div>
+  </section>
+  <section class="card">
+    <h3>Saved Poses</h3>
+    <div class="param-row">
+      <label>Mode:
+        <select id="pose-mode"><option value="movej">MoveJ</option><option value="movel">MoveL</option></select>
+      </label>
+      <label>Vel (%): <input id="pose-vel" type="number" value="5" min="1" max="100"></label>
+      <label>OVL (%): <input id="pose-ovl" type="number" value="30" min="1" max="100" step="5"></label>
+    </div>
+    <div id="pose-list" class="pose-list"></div>
+  </section>
+  <section class="card">
+    <h3>Command Log</h3>
+    <div class="log-panel" id="log-pose"></div>
+  </section>
+  <section class="card center">
+    <button class="btn stop" onclick="sendStop()">STOP</button>
+  </section>
+</main>
+
+<!-- ============ SEQUENCE ============ -->
+<main id="tab-seq" class="hidden">
+  <section class="card">
+    <h3>Sequence Builder</h3>
+    <div class="param-row">
+      <select id="sb-type">
+        <option value="pose">Pose</option>
+        <option value="move">Move (relative)</option>
+        <option value="gripper">Gripper</option>
+        <option value="wait">Wait</option>
+      </select>
+      <span id="sb-pose-params">
+        <select id="sb-pose"></select>
+        <select id="sb-mode"><option value="movej">MoveJ</option><option value="movel">MoveL</option></select>
+      </span>
+      <span id="sb-move-params" class="hidden">
+        <select id="sb-axis" style="width:50px">
+          <option value="0">X</option><option value="1">Y</option><option value="2" selected>Z</option>
+          <option value="3">Rx</option><option value="4">Ry</option><option value="5">Rz</option>
+        </select>
+        <input id="sb-dist" type="number" value="10" step="1" style="width:60px"> <span class="dim">mm/deg</span>
+      </span>
+      <span id="sb-grip-params" class="hidden">
+        <label>Pos: <input id="sb-grip-pos" type="number" value="0" min="0" max="100" step="5" style="width:45px"></label>
+        <label>Force: <input id="sb-grip-force" type="number" value="50" min="0" max="100" step="10" style="width:45px"></label>
+      </span>
+      <span id="sb-wait-params" class="hidden">
+        <input id="sb-sec" type="number" value="1.0" min="0.1" max="30" step="0.1" style="width:55px"> <span class="dim">sec</span>
+      </span>
+      <span id="sb-vel-params">
+        <label>Vel%: <input id="sb-vel" type="number" value="5" min="1" max="100" style="width:50px"></label>
+      </span>
+      <button class="btn primary" onclick="sbAdd()">+ Add</button>
+    </div>
+    <div id="sb-steps" class="step-list"></div>
+    <div class="param-row">
+      <input id="seq-name" type="text" placeholder="sequence name">
+      <button class="btn" onclick="seqSave()">Save Sequence</button>
+      <button class="btn" onclick="sbClear()">Clear</button>
+    </div>
+  </section>
+  <section class="card">
+    <h3>CSV Import → MoveJ + MoveL 자동 생성</h3>
+    <div class="param-row">
+      <input type="file" id="csv-file" accept=".csv">
+      <label>Vel%: <input id="csv-vel" type="number" value="5" min="1" max="100" style="width:50px"></label>
+      <button class="btn primary" onclick="csvImport()">Import (J+L)</button>
+    </div>
+    <div id="csv-preview" style="font-family:monospace; font-size:12px; color:var(--dim); max-height:150px; overflow:auto; margin-top:6px"></div>
+  </section>
+  <section class="card">
+    <h3>Saved Sequences</h3>
+    <div class="param-row">
+      <label>Vel (%): <input id="seq-vel" type="number" value="5" min="1" max="100"></label>
+      <label>OVL (%): <input id="seq-ovl" type="number" value="30" min="1" max="100" step="5"></label>
+    </div>
+    <div id="seq-list" class="seq-list"></div>
+  </section>
+  <!-- ── IK Preview ── -->
+  <section class="card">
+    <h3>Target Pose → IK Preview</h3>
+    <div class="param-row">
+      <label>X: <input id="ik-x" type="number" step="1" style="width:80px"> mm</label>
+      <label>Y: <input id="ik-y" type="number" step="1" style="width:80px"> mm</label>
+      <label>Z: <input id="ik-z" type="number" step="1" style="width:80px"> mm</label>
+    </div>
+    <div class="param-row">
+      <label>Rx: <input id="ik-rx" type="number" step="0.1" style="width:80px"> deg</label>
+      <label>Ry: <input id="ik-ry" type="number" step="0.1" style="width:80px"> deg</label>
+      <label>Rz: <input id="ik-rz" type="number" step="0.1" style="width:80px"> deg</label>
+    </div>
+    <div class="param-row">
+      <button class="btn" onclick="ikFillCurrent()">현재값 채우기</button>
+      <button class="btn warn" onclick="ikPreview()">Preview (IK)</button>
+      <button class="btn" onclick="ikClear()">Clear Ghost</button>
+      <label>Vel%: <input id="ik-vel" type="number" value="5" min="1" max="100" style="width:50px"></label>
+      <button class="btn sm seq-sim-btn" onclick="ikMove('sim')">SIM Move</button>
+      <button class="btn danger sm seq-real-btn" onclick="ikMove('real')">REAL Move</button>
+    </div>
+    <div id="ik-result" style="font-family:monospace; font-size:12px; color:var(--dim); margin-top:4px"></div>
+  </section>
+  <!-- ── 3D Viewer (merged) ── -->
+  <section class="card">
+    <div class="param-row">
+      <h3 style="margin:0">3D Robot Viewer</h3>
+      <span id="v3d-mode-badge" class="badge idle" style="font-size:14px; padding:4px 12px; margin-left:8px">SIM MODE</span>
+      <button class="btn" onclick="toggle3DMode('sim')">SIM (자유 조작)</button>
+      <button class="btn primary" onclick="toggle3DMode('live')">실제 로봇값 적용</button>
+      <button class="btn" onclick="toggle3DMode('home')">홈 자세</button>
+    </div>
+    <div id="v3d-tcp" style="font-family:monospace; font-size:13px; margin-top:6px; color:var(--accent)">TCP: --</div>
+    <div id="v3d-seq-bar" style="display:flex; gap:8px; align-items:center; margin-top:6px;">
+      <span id="v3d-seq-status" style="font-family:monospace; font-size:12px; color:var(--dim)"></span>
+      <button class="btn sm" onclick="if(window.viewer3d) viewer3d.seqPlay()">▶ Play</button>
+      <button class="btn sm" onclick="if(window.viewer3d) viewer3d.seqPause()">⏸</button>
+      <button class="btn sm" onclick="if(window.viewer3d) viewer3d.seqStop()">⏹ Stop</button>
+      <button class="btn sm" onclick="if(window.viewer3d) viewer3d.seqPrev()">◀</button>
+      <button class="btn sm" onclick="if(window.viewer3d) viewer3d.seqNext()">▶</button>
+      <label style="font-size:11px; color:var(--dim)">Speed: <input id="v3d-seq-speed" type="number" value="1" min="0.1" max="10" step="0.5" style="width:50px; background:#111; color:var(--text); border:1px solid var(--card-border); border-radius:3px; padding:2px 4px; font-size:12px" onchange="if(window.viewer3d) viewer3d.setSeqSpeed(parseFloat(this.value))"> deg/f</label>
+    </div>
+  </section>
+  <section class="card" style="padding:0; overflow:hidden; position:relative">
+    <div id="viewer3d-canvas" style="width:100%; height:500px; min-height:300px"></div>
+    <div id="v3d-resize" style="height:6px; cursor:ns-resize; background:var(--card-border); position:relative; z-index:10"></div>
+  </section>
+  <section class="card">
+    <h3>Joint Control</h3>
+    <div id="viewer3d-sliders"></div>
+  </section>
+  <!-- ── /3D Viewer ── -->
+  <section class="card">
+    <h3>Command Log</h3>
+    <div class="log-panel" id="log-seq"></div>
+  </section>
+  <section class="card center">
+    <span id="seq-status"></span>
+    <button class="btn stop" onclick="sendStop()">STOP</button>
+  </section>
+</main>
+
+<!-- ============ TRACE ============ -->
+<main id="tab-trace" class="hidden">
+  <section class="card">
+    <div class="param-row">
+      <h3 style="margin:0">EE Pose (TCP)</h3>
+      <button class="btn sm" onclick="traceSaveCSV()">Save CSV</button>
+    </div>
+  </section>
+  <section class="card">
+    <h3>Position (mm)</h3>
+    <canvas id="chart-pos" width="800" height="150"></canvas>
+  </section>
+  <section class="card">
+    <h3>Orientation (deg)</h3>
+    <canvas id="chart-rot" width="800" height="150"></canvas>
+  </section>
+</main>
+
+
+<script type="module" src="viewer3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

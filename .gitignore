@@ -14,4 +14,9 @@ __pycache__/
 *.conda
 
 # Fairino SDK (third-party, not tracked)
-fairino-python-sdk/
+fairino-python-sdk/*
+!fairino-python-sdk/linux/
+fairino-python-sdk/linux/*
+!fairino-python-sdk/linux/web_ui/
+fairino-python-sdk/linux/web_ui/__pycache__/
+fairino-python-sdk/linux/web_ui/poses.json
